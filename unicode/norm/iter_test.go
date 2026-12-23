@@ -38,6 +38,39 @@ func TestIterNext(t *testing.T) {
 	})
 }
 
+// TestIterIncompleteRune checks that Iter makes progress on input ending in an
+// incomplete UTF-8 encoding followed by a non-starter, instead of looping forever.
+func TestIterIncompleteRune(t *testing.T) {
+	inputs := []string{
+		"\xf3\xcc\x80",
+		"a\xf3\xcc\x80",
+		"\xf4\xcc\x81",
+		"\xf0\xcc\x88",
+	}
+	for f := NFC; f <= NFKD; f++ {
+		for _, s := range inputs {
+			for _, useString := range []bool{false, true} {
+				var iter Iter
+				if useString {
+					iter.InitString(f, s)
+				} else {
+					iter.Init(f, []byte(s))
+				}
+				var out []byte
+				for n := 0; !iter.Done(); n++ {
+					if n > 2*len(s) {
+						t.Fatalf("%s: Iter did not terminate on %+q (string=%v)", fstr[f], s, useString)
+					}
+					out = append(out, iter.Next()...)
+				}
+				if string(out) != s {
+					t.Errorf("%s: got %+q; want %+q (string=%v)", fstr[f], out, s, useString)
+				}
+			}
+		}
+	}
+}
+
 type SegmentTest struct {
 	in  string
 	out []string
